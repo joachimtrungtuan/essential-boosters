@@ -273,8 +273,14 @@ def check_leaks(files: dict[str, str], rep: Report) -> None:
             continue
         scannable = strip_platform_section(strip_marked_regions(text))
         for lineno, line in enumerate(scannable.splitlines(), start=1):
-            # A line that talks about the mirror may name the other platform.
-            if "mirror" in line.lower():
+            lowered = line.lower()
+            # A line about the mirror, or one enumerating several runtimes,
+            # is discussing portability rather than instructing a runtime.
+            if "mirror" in lowered:
+                continue
+            if "claude code" in lowered and any(
+                other in lowered for other in ("codex", "cursor", "gemini", "copilot")
+            ):
                 continue
             for pattern, why in patterns:
                 m = re.search(pattern, line)
@@ -385,6 +391,8 @@ def check_nested_index(root: Path, rep: Report) -> None:
                 continue
             if child.name not in index_text:
                 continue  # not mapped — index-coverage owns that finding
+            if (child / "SKILL.md").is_file():
+                continue  # a skill's SKILL.md is already that folder's wayfinder
             grandchildren = visible_children(child)
             has_subdir = any(
                 g.is_dir() and g.name not in NO_INDEX_DIRS for g in grandchildren

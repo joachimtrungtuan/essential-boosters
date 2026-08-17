@@ -73,6 +73,8 @@ Every nested index links back to its parent. Navigation runs both directions.
 
 Exempt from needing an index: `node_modules/`, `.git/`, `dist/`, `build/`, `coverage/`, `.venv/`, `__pycache__/`, dated `update-logs/YYYY-MM-DD/` folders (their naming *is* the index), and any ignored path.
 
+**A folder containing a `SKILL.md` is also exempt.** That file is already the wayfinder for its own folder — its reference map states what to load and when. Adding an `INDEX.md` beside it duplicates that map, which is the second-source-of-truth failure this protocol exists to prevent. The same reasoning extends to any folder whose entry-point file already routes the reader.
+
 ## Generation and reconciliation
 
 The tree is the source of truth. Indexes are generated from it — never the reverse. Nobody restructures a project by editing an index.
