@@ -1,0 +1,28 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Agent tooling (local session state, not project source)
+.agentkit/
+.agents/
+.codex/
+.opencode/
+.gemini/
+
+# Local Claude Code state. Repo-level rules stay tracked so every agent
+# working here gets them; everything else under .claude/ is per-machine.
+.claude/
+!.claude/rules/
+!.claude/rules/**
+
+# Python — the validator is stdlib-only, but running it leaves bytecode
+__pycache__/
+*.pyc
