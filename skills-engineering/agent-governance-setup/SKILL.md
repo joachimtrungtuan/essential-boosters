@@ -1,6 +1,6 @@
 ---
 name: agent-governance-setup
-description: Set up and maintain the CLAUDE.md + AGENTS.md + INDEX.md governance layer that tells AI agents how to work in a project. Use this skill whenever starting a new project, running an init or bootstrap for agentic tools, creating or updating CLAUDE.md or AGENTS.md, mirroring one file into the other, checking whether the pair has drifted apart, regenerating a project's INDEX.md wayfinder after folders move, establishing update-log or end-of-session-note conventions, or setting model-tier routing across Claude, Codex, Cursor, and other agentic platforms. Four modes: init, update, sync, audit.
+description: "Set up and maintain the CLAUDE.md + AGENTS.md + INDEX.md governance layer that tells AI agents how to work in a project. Use this skill whenever starting a new project, running an init or bootstrap for agentic tools, creating or updating CLAUDE.md or AGENTS.md, mirroring one file into the other, checking whether the pair has drifted apart, regenerating a project's INDEX.md wayfinder after folders move, establishing update-log or end-of-session-note conventions, or setting model-tier routing across Claude, Codex, Cursor, and other agentic platforms. Four modes: init, update, sync, audit."
 ---
 
 # Agent Governance Setup
