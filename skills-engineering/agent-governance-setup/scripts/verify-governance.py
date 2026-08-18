@@ -354,19 +354,41 @@ def visible_children(directory: Path) -> list[Path]:
 
 
 def check_index_coverage(root: Path, files: dict[str, str], rep: Report) -> None:
-    root_index = files.get("INDEX.md")
-    if root_index is None:
+    """Every index must list the children of its own folder.
+
+    Runs over the root index and every nested index reachable through it, so a
+    map that went stale three folders down is reported as loudly as a stale
+    root map. A mapped folder with no index of its own ends that branch —
+    check_nested_index owns the finding that the index is missing.
+    """
+    if files.get("INDEX.md") is None:
         return
-    for child in visible_children(root):
-        name = child.name
-        if name in ("INDEX.md", "CLAUDE.md", "AGENTS.md"):
+    queue = [root]
+    while queue:
+        directory = queue.pop(0)
+        index = directory / "INDEX.md"
+        index_text = read(index) if index.is_file() else None
+        if index_text is None:
             continue
-        if name not in root_index:
-            rep.warn(
-                "index-coverage",
-                f"'{name}' exists at the root but is not listed in INDEX.md",
-                "INDEX.md",
-            )
+        rel_index = index.relative_to(root).as_posix()
+        where = (
+            "at the root"
+            if directory == root
+            else f"in {directory.relative_to(root).as_posix()}/"
+        )
+        for child in visible_children(directory):
+            name = child.name
+            if name in ("INDEX.md", "CLAUDE.md", "AGENTS.md"):
+                continue
+            if name not in index_text:
+                rep.warn(
+                    "index-coverage",
+                    f"'{name}' exists {where} but is not listed in {rel_index}",
+                    rel_index,
+                )
+                continue
+            if child.is_dir() and (child / "INDEX.md").is_file():
+                queue.append(child)
 
 
 def check_nested_index(root: Path, rep: Report) -> None:

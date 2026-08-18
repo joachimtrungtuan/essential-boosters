@@ -81,11 +81,16 @@ The tree is the source of truth. Indexes are generated from it — never the rev
 
 To generate or reconcile:
 
-1. Walk the tree, skipping ignored and exempt paths.
-2. For each folder meeting the threshold, ensure an `INDEX.md` exists.
-3. For each existing index: drop entries whose paths no longer exist, add entries for paths present on disk but unlisted, and leave correct entries **byte-for-byte alone** — a reconciliation pass that rewrites working descriptions is not surgical.
-4. Preserve human-written "Owns" phrases. They carry judgment a walker cannot regenerate. Only supply a phrase for genuinely new entries.
-5. Run the validator to confirm no dead paths and no uncovered folders remain.
+Reconciliation covers the **whole tree, every level**. The root index is not a special case that can be refreshed on its own: a folder three levels down that gained a subfolder needs its own index created, and its parent needs a link to it. Doing only the root leaves the deeper map pointing at a structure that no longer exists — the precise failure the index exists to prevent.
+
+1. Walk the entire tree, skipping ignored and exempt paths.
+2. For each folder meeting the threshold, ensure an `INDEX.md` exists, and that its parent index links to it.
+3. Where a folder has dropped below the threshold, delete its index and fold its entries back into the parent — an index layer that only ever grows becomes litter.
+4. For each existing index at any depth: drop entries whose paths no longer exist, add entries for paths present on disk but unlisted, and leave correct entries **byte-for-byte alone** — a reconciliation pass that rewrites working descriptions is not surgical.
+5. Preserve human-written "Owns" phrases. They carry judgment a walker cannot regenerate. Only supply a phrase for genuinely new entries.
+6. Run the validator to confirm no dead paths and no uncovered folders remain at any level.
+
+The validator checks all of this and writes none of it. It reports dead paths, uncovered children and missing nested indexes wherever they occur; creating and editing the files is the agent's work, because an "Owns" phrase is a judgment call and a walker would flatten every one of them into a filename.
 
 ## Standing duty in the governance files
 

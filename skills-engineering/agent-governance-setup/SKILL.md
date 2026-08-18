@@ -49,7 +49,7 @@ Project scope, stack, or folder structure changed.
 
 1. Establish what changed — from a plan, a doc, a diff, or by asking. Only the delta needs evidence, not the whole project.
 2. Revise `CLAUDE.md` surgically. Every edited line traces to the change. Do not rewrite prose that is still true.
-3. **Regenerate the index layer from the actual tree.** `INDEX.md` is an output; the tree is the source of truth. Nobody restructures a project by hand-editing an index.
+3. **Regenerate the whole index layer from the actual tree — the root `INDEX.md` and every nested one, not just the root.** `INDEX.md` is an output; the tree is the source of truth. Nobody restructures a project by hand-editing an index. Follow the reconciliation algorithm in `references/index-wayfinder-protocol.md`: it walks the entire tree, adds an index wherever the threshold is newly met, drops one wherever a folder no longer meets it, and leaves correct entries byte-for-byte alone. The validator reports drift at every level but writes nothing — regenerating is your work, not the script's.
 4. Re-verify every path the governance files themselves name — the doc-ownership table, reports path, markdown-location rule, update-logs path. Structure changes break exactly these.
 5. Run **sync**, then **audit**.
 6. Approval gate, then write, then log.
