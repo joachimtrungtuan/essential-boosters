@@ -33,7 +33,6 @@
         "hooks": [
           {
             "type": "command",
-            "if": "Bash(git *)",
             "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/commit-gate.py",
             "timeout": 1800,
             "onFailure": "block",

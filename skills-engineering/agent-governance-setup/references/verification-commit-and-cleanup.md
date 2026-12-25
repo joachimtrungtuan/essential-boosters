@@ -126,7 +126,9 @@ After an install, by hand:
 - The cleanup script refuses a cache path that is a dependency folder, lies in or around the repository's own git folder, holds files git tracks, is a symlink, or leaves the project.
 - The four `permissions.ask` rules cover the agent's file-editing tools. A shell command can still rewrite `.agent-workflow.json` without that prompt, so the maintainer reads a diff of that file as they would a diff of a build script.
 - A config file that exists but is not valid JSON stops every agent commit until it is fixed; a missing one lets commits through.
-- The commit gate recognises `git commit` behind options, paths and `sh -c`. It does not see a git alias for commit.
+- The commit gate recognises `git commit` behind options, paths and `sh -c`. It does not see a git alias for commit. Its hook entry carries no `if` filter on purpose: the script itself decides, so a commit behind a path or a wrapper still reaches it.
+- The gate runs the suite before the shell command starts. In a chained command such as `edit && git add . && git commit`, the earlier parts run after the check, so the agent commits as a command of its own. Where that must be enforced, not just asked, use the plain-git `pre-commit` hook instead, which runs at commit time.
+- The suite runs the project's own tests and scripts, which the agent can edit. The permission rules guard the list of commands, not the code those commands run; that is true of any test gate.
 - `commit-gate.py` gates the agent's commits only; a commit the maintainer makes in their own terminal is not checked. `git commit --no-verify` skips the plain-git `pre-commit` hook. That switch belongs to the maintainer; the agent does not use it.
 - The hook matcher is best-effort on unusual shell syntax, so the commit gate backs the prose rule and does not replace it.
 - The config is read as data. A hook never executes anything from it except the `full_suite` commands, which the maintainer wrote and approved.
