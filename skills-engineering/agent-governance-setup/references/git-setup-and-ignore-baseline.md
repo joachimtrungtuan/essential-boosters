@@ -52,6 +52,7 @@ Thumbs.db
 .gemini/
 
 # Transient tool output
+.agent-scratch/
 playwright-output/
 screenshots/
 repomix-output.xml
@@ -59,6 +60,8 @@ __pycache__/
 ```
 
 `.env` before `.env.*` before `!.env.example` — order matters, and the negation must come last or it does nothing.
+
+`.agent-scratch/` is the agent's folder for intermediate files (see `verification-commit-and-cleanup.md`). Ignoring it keeps scratch out of every commit. If the project uses another scratch path, ignore that one instead.
 
 **`.claude/` is a decision, not a default.** Some reference projects ignore it wholly; one ignores it but re-includes `!/.claude/rules/` so repo-level rules stay tracked. Ask which the maintainer wants. Committed `.claude/` means shared skills and rules; ignored means local-only. Do not guess.
 
@@ -119,7 +122,7 @@ The pair carries this rule, translated per platform (see `mirror-and-translation
 - **No AI references of any kind** — no tool attribution in messages, no generated-by lines in PR bodies, no AI co-author trailers.
 - Scope commits narrowly; one package or concern where possible.
 - Never commit secrets, dotenv files, tokens, keys, credentials, or personal data.
-- Do not commit or push unless asked.
+- Commit locally when a coherent unit is done and the full suite passes; never push unless asked. This is the default, and the maintainer may replace it. Cadence and the hold-commits rule: `verification-commit-and-cleanup.md`.
 
 **[Claude Code]** the harness default adds a `Co-Authored-By: Claude` trailer and a generated-with line to PR bodies. `CLAUDE.md` must state explicitly that the project overrides that default and both are omitted — a general "no AI references" rule is not enough, because the harness instruction is specific and will win against vague prose.
 

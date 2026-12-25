@@ -2,7 +2,7 @@
 """Verify a project's agent-governance layer.
 
 Checks the CLAUDE.md / AGENTS.md mirror pair, the INDEX.md wayfinder layer,
-update-logs naming, and the ignore-file baseline.
+update-logs naming, the ignore-file baseline, and the verification section.
 
 Usage:
     python3 verify-governance.py [PROJECT_ROOT] [--json]
@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 LINE_CAP_HARD = 200
-LINE_CAP_WARN = 120
+LINE_CAP_WARN = 150
 NESTED_INDEX_CHILD_THRESHOLD = 5
 
 # Directories never mapped in an index and never walked.
@@ -86,6 +86,8 @@ BACKTICK_PATH_RE = re.compile(r"`([^`]+)`")
 DATE_DIR_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 LOG_FILE_RE = re.compile(r"^\d{2}-[a-z0-9][a-z0-9-]*\.md$")
 LOCKFILES = ("package-lock.json", "yarn.lock", "pnpm-lock.yaml")
+VERIFY_HEADING = "verify, commit, clean up"
+SCRATCH_PATH_RE = re.compile(r"Write intermediate files to `([^`]+)`")
 
 
 class Report:
@@ -528,6 +530,35 @@ def check_gitignore(root: Path, files: dict[str, str], rep: Report) -> None:
             )
 
 
+def check_verification(files: dict[str, str], rep: Report) -> None:
+    """The pair states how much to test, when to commit, and what to clean."""
+    claude = files.get("CLAUDE.md")
+    if claude is None:
+        return
+    if VERIFY_HEADING not in {canonical_heading(h) for h in h2_headings(claude)}:
+        rep.warn(
+            "verification",
+            "CLAUDE.md has no 'Verify, commit, clean up' section; test depth, "
+            "commit cadence and scratch cleanup are unstated — run update mode",
+            "CLAUDE.md",
+        )
+        return
+    match = SCRATCH_PATH_RE.search(claude)
+    ignore = files.get(".gitignore")
+    if match is None or ignore is None:
+        return
+    scratch = match.group(1).strip("/")
+    active = {ln.strip().strip("/") for ln in ignore.splitlines()
+              if ln.strip() and not ln.strip().startswith("#")}
+    if scratch not in active:
+        rep.warn(
+            "verification",
+            f"scratch folder '{scratch}/' is named in CLAUDE.md but not ignored "
+            f"in .gitignore; scratch files could reach a commit",
+            ".gitignore",
+        )
+
+
 # --- entry point ------------------------------------------------------------
 
 
@@ -553,6 +584,7 @@ def main() -> int:
     check_nested_index(root, rep)
     check_update_logs(root, rep)
     check_gitignore(root, files, rep)
+    check_verification(files, rep)
 
     if args.json:
         print(json.dumps(

@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Git pre-commit hook: run the project's full suite once per commit.
+
+Commands come from `full_suite` in `.agent-workflow.json` at the repository
+root and run in order; the first failure stops the commit. An empty list or a
+missing config lets the commit through. Works for every agent and for people,
+because it is plain git. Standard library only.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+
+def main() -> int:
+    top = subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True
+    )
+    if top.returncode != 0:
+        return 0
+    root = Path(top.stdout.strip())
+    try:
+        data = json.loads((root / ".agent-workflow.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+    commands = data.get("full_suite") if isinstance(data, dict) else None
+    if not isinstance(commands, list):
+        return 0
+    for command in commands:
+        if not isinstance(command, str) or not command.strip():
+            continue
+        print(f"pre-commit: {command}", flush=True)
+        if subprocess.run(command, shell=True, cwd=root).returncode != 0:
+            print(f"pre-commit: '{command}' failed; commit stopped.", file=sys.stderr)
+            return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

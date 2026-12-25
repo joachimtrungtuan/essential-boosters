@@ -82,7 +82,7 @@ At the start of every session, before acting on the request:
 1. Look for the most recent `*-end-of-session-*.md` — latest dated folder first, then highest `NN`.
 2. **If none exists, fall back to the most recent numbered entry.** Mid-project sessions frequently have no note, and that is normal.
 3. Read whichever was found. Internalise what is DONE (skip it), what is in progress, what is blocked, where to resume.
-4. Surface a one-line orientation: *"Last entry <date>: <X>. Continue there, or different focus?"* — **do not silently auto-execute the pickup pointer.**
+4. Surface a one-line orientation: *"Last entry <date>: <X>."* If the opening request is already clear, follow it; ask *"continue there, or different focus?"* only when it is not. **Do not silently auto-execute the pickup pointer.**
 5. If the opening request is unrelated, acknowledge the prior context exists and follow the new request. The note is context, not a directive.
 6. If neither exists, or the read fails, proceed normally and mention it once.
 

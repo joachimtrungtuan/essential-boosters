@@ -6,7 +6,9 @@ Inline these as **prose rules**, not as skill invocations. "Activate the karpath
 
 ## Think before coding
 
-State assumptions explicitly; if uncertain, ask. Multiple interpretations → present them, do not pick silently. A simpler approach exists → say so. Something unclear → stop, name it, ask.
+State assumptions explicitly. Ask when the answer changes what gets built and the repo cannot answer it; otherwise state the assumption and continue. Interpretations that lead to different results → present them, do not pick silently. A simpler approach exists → say so.
+
+The scoping matters. An unscoped "if uncertain, ask" makes a capable agent stop for questions the repo already answers, and each stop costs the maintainer a turn.
 
 ## Simplicity first
 
@@ -33,20 +35,29 @@ Weak criteria ("make it work") force constant clarification. Strong ones let the
 
 Context is scarce; flooding it causes thrashing — more searches, more noise, wrong or stuck.
 
-- **Bounded search.** Cap output at ~50 matches. More → refine: narrower path, narrower file glob, sharper pattern, result limit. "Too many results" means *be more specific*, not read further.
-- **Bounded reads.** Small files whole; large files in ~100-line windows targeting the range you need. Track line numbers as you read — editing lines 47–52 means referencing 47–52, not re-reading the file to count.
-- **Never re-read a file already in context.**
-- **Lint/typecheck after every edit.** Fix a syntax error before anything else, not after tests fail and ten steps are burned.
+- **Bounded search.** Aim for about 50 matches per search; past that the answer is buried. More → refine: narrower path, narrower file glob, sharper pattern, result limit, rather than read further.
+- **Bounded reads.** Read what the task needs: a file of a few hundred lines in one go, a larger one in windows around the part you need. Track line numbers as you read — editing lines 47–52 means referencing 47–52, not re-reading the file to count.
+- **Don't re-read a file already in context**, unless it changed on disk or the context was compacted since you read it.
+- **Lint/typecheck after each batch of related edits**, one narrow run rather than one per edit. Fix a syntax error before anything else, not after tests fail and ten steps are burned.
 
-**[Claude Code]** name the tools: cap `Grep`/`Glob` output, use `Read` with `offset`/`limit`, use the line numbers `Read` prepends, prefer `Read`/`Grep`/`Glob` over `cat`/`sed`/`find`. Section title: **Token discipline**.
+The numbers are guidance with a reason, not hard caps. Fixed caps written for weaker models made stronger ones read a 250-line file in three calls and refuse a re-read after their context had been compacted; state the reason and the agent sizes the read itself.
 
-**[Other runtimes]** state the same caps against "search output" and "file reading", and prefer purpose-built tooling over shell text utilities where the runtime offers it. Section title: **Context discipline**.
+**[Claude Code]** name the tools: `Grep`/`Glob` for search, `Read` with `offset`/`limit` for windows, use the line numbers `Read` prepends, prefer `Read`/`Grep`/`Glob` over `cat`/`sed`/`find`. Section title: **Token discipline**.
+
+**[Other runtimes]** state the same guidance against "search output" and "file reading", and prefer purpose-built tooling over shell text utilities where the runtime offers it. Section title: **Context discipline**.
 
 ## Delegation — off by default
 
-**Default: no delegation.** Keep work in the main context. Do not hand off because a task is broad, touches many files, or would finish faster in parallel. **Time and speed rank below wise context use.**
+**Default: no delegation.** Keep work in the main context; every handoff drops detail and costs context. A task being broad, touching many files, or finishing faster in parallel is not a reason to delegate.
 
-**Exception:** a large mechanical sweep, or a broad and unknown file surface needing more than about ten files at once. Then delegate reconnaissance to **one** sub-run on the cheapest capable tier, returning only a distilled brief — paths, line ranges, specific facts. The cheap run **locates, collects, extracts. It never synthesises.**
+**Two cases earn a sub-run:**
+
+- **Reconnaissance, no approval needed.** A large mechanical sweep, or a broad and unknown file surface needing more than about ten files at once: **one** sub-run on the cheapest capable tier, returning only a distilled brief — paths, line ranges, specific facts. It **locates, collects, extracts. It never synthesises.**
+- **Anything else, only with the maintainer's yes.** The main use is a fresh reviewer for finished work: a run that did not write the change sees what the author no longer can. The agent says what it wants to delegate and why, asks, and delegates after the maintainer approves.
+
+**A specific role, never a generic one.** A generic sub-run inherits no focus and returns generic work. Use the named agent or role built for the task. If none fits, ask the maintainer which to use, or do the work in the main context.
+
+**Lowest tier and effort that fits, named on every delegation.** The maintainer chose the main agent's model; the sub-run's is the agent's choice, so it is stated where the maintainer can see it.
 
 Root-cause analysis, design, integration, edits and decisions stay with the main agent. Surface already small and knowable → read it directly instead of delegating.
 
@@ -54,15 +65,17 @@ Root-cause analysis, design, integration, edits and decisions stay with the main
 
 Scope every delegated prompt: task, files to read, files it may modify, acceptance criteria, constraints, where to write its report. **Never pass full conversation history** — summarise only what the subtask needs.
 
-**[Claude Code]** call them subagents, name the concrete cheap tier (`model: haiku`) and the agent types available, and state explicitly that this **overrides** any parallel-work guidance in the user-level rules files — otherwise those rules win against vague prose.
+**[Claude Code]** call them subagents, ask through `AskUserQuestion`, name the concrete cheap tier (`model: haiku`) and the agent types available, say that the generic agent type is never used, and state explicitly that this **overrides** any parallel-work guidance in the user-level rules files — otherwise those rules win against vague prose.
 
-**[Other runtimes]** call them sub-runs or delegated runs, phrase the tier as "the cheapest capable model your runtime offers", and state the sequential rule directly with no rules-file path.
+**[Other runtimes]** call them sub-runs or delegated runs, ask in chat and wait for a yes, allow a narrow role written for the task where the runtime has no named agents, phrase the tier as "the cheapest capable model your runtime offers", and state the sequential rule directly with no rules-file path.
 
 Tier routing detail: `model-routing-roster.md`.
 
 ## Right-size the ceremony, never skip it
 
 Plan → implement → test → review, update-log entries, and docs sync stay **mandatory**. What scales is their *depth*, not their existence. A one-line fix earns an update-log entry with a terse inline plan; a real feature warrants the full chain. Precision comes from *doing* each step, not from spending maximum tokens on it.
+
+"Test" here means the rung of the ladder that fits the change, not the full suite every time; the ladder lives in the pair's **Verify, commit, clean up** section. Detail: `verification-commit-and-cleanup.md`.
 
 This paragraph matters more than it looks. Without it, "be token-efficient" gets read as permission to skip the plan, skip the log, and skip the review — which is how a project loses its decision trail while appearing disciplined.
 
@@ -72,4 +85,6 @@ Never hide or weaken a failing lint, typecheck, build, test, or validator to mak
 
 ## Reporting style
 
-Sacrifice grammar for concision. List unresolved questions at the end. State what was skipped and why, rather than reporting partial work as complete.
+When a task is done, say in simple words what changed and what was checked, with a short example where it makes the point clearer. List unresolved questions at the end. State what was skipped and why, rather than reporting partial work as complete.
+
+The pair carries this as **Plain final answers** under *Think before coding*. Telegraphic, grammar-dropping reports save a few tokens and cost the maintainer a re-read; the terse style is kept only for update-log entries, where the reader is a later agent.

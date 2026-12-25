@@ -12,8 +12,9 @@ Semantically identical, wording near-identical:
 - the doc-ownership table
 - every project rule, boundary, and prohibition
 - behavior baseline: think-before-coding, simplicity, surgical changes, verifiable criteria
-- context-discipline numbers: search caps, read-window sizes, never-re-read
-- delegation policy: default off, the exception, one-at-a-time
+- context-discipline guidance: search size, read sizes, when a re-read is justified
+- delegation policy: default off, reconnaissance without approval, anything else with the maintainer's yes, a specific role never a generic one, one-at-a-time
+- verification ladder, commit default, scratch and cache cleanup
 - ceremony rules and their right-sizing
 - index duty and update-log duty
 - the model-tier table (see marked region below)
@@ -27,9 +28,11 @@ If a rule is worth stating for one audience it is worth stating for both. Droppi
 | Header sentence | "Governing instructions for Claude Code in this repo. `AGENTS.md` mirrors this for other agents — any change here must be mirrored there, minus Claude-specific mechanics." | "Governing instructions for AI coding agents in this repo. This mirrors `CLAUDE.md`, which carries the same rules plus Claude Code-specific mechanics. Any change to one must be mirrored in the other." |
 | Skill invocation | "Invoke skills with the Skill tool when the task matches; do not guess skill names." | "Activate a skill by reading its `SKILL.md` and following it. No slash commands, no skill tool." |
 | File reading / search | "Prefer `Read`/`Grep`/`Glob` over shell equivalents (`cat`, `sed`, `find`)." | "Prefer purpose-built file-reading and search tooling over shell text utilities where your runtime offers it." |
-| Search caps | "Cap `Grep`/`Glob` output at ~50 matches." | "Cap search output at ~50 matches." |
-| Read windows | "Large files in ~100-line windows via `Read` `offset`/`limit`. Use the line numbers `Read` prepends." | "Large files in ~100-line windows, targeting the range you need. Track line numbers as you read." |
+| Search size | "Aim for about 50 matches from `Grep`/`Glob`." | "Aim for about 50 matches per search." |
+| Read sizes | "A larger file in windows around the part you need via `Read` `offset`/`limit`. Use the line numbers `Read` prepends." | "A larger file in windows around the part you need. Track line numbers as you read." |
 | Delegation noun | "Subagents" | "Delegation" / "sub-runs" |
+| Delegation approval | "ask with `AskUserQuestion`, and spawn after they approve" | "ask the maintainer in chat, and delegate after they approve" |
+| Specific, not generic | "Pick the named agent type built for the task." | "Use the named agent or role your runtime offers for the task, or give the sub-run one narrow role written for it." |
 | Cheap-tier model | names the concrete cheapest tier, e.g. `model: haiku` | "the cheapest capable model your runtime offers" — concrete names only inside the marked tier region |
 | Section title | "Token discipline" | "Context discipline" |
 | Rules files | "`~/.claude/rules/*` apply except where this file overrides them." | restate the rule inline, or omit the path — other runtimes do not read it |
@@ -79,7 +82,7 @@ Keep the alias list short. A new alias means a new validator entry — add both 
 
 ## Forbidden leaks
 
-The validator enforces these. Full pattern list lives in `scripts/verify_governance.py`.
+The validator enforces these. Full pattern list lives in `scripts/verify-governance.py`.
 
 **Error if found in `AGENTS.md`:** `Skill tool` · `AskUserQuestion` · `Co-Authored-By: Claude` · `Generated with [Claude Code]` · `model: haiku` · `claude-opus` / `claude-sonnet` / `claude-haiku` / `claude-fable` · backticked Claude tool names (`` `Grep` ``, `` `Glob` ``, `` `WebFetch` ``, `` `TodoWrite` ``) · `~/.claude/`
 

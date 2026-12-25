@@ -10,7 +10,7 @@ Two classes. The split is about **judgment**, not difficulty or size.
 
 ### Class A — locate, collect, extract
 
-Cheapest capable tier. Low or no extended thinking.
+Cheapest capable tier, at low reasoning effort where the runtime exposes an effort setting.
 
 - finding which files are relevant
 - collecting paths, line ranges, symbol locations
@@ -23,7 +23,7 @@ Class A returns a **distilled brief**: paths, line ranges, specific facts. It ne
 
 ### Class B — reason, design, decide, write
 
-Top tier available. Extended thinking where offered.
+Top tier available, at high reasoning effort where the runtime exposes an effort setting.
 
 - root-cause analysis
 - architecture and design decisions
@@ -38,18 +38,20 @@ Top tier available. Extended thinking where offered.
 
 The mid tier exists for Class B work that is well-specified and bounded — a mechanical refactor with a clear spec, a test written against a stated contract. When in doubt between mid and top, the decision itself is Class B: use top.
 
+**Tier and effort are chosen per delegation.** The maintainer picks the main agent's model; the agent picks its sub-run's. So the rule the pair states is: use the lowest tier and effort that fits the task, and name both each time you delegate. A fresh reviewer is Class B at the top row: a review that misses the bug costs more than it saved.
+
 ## Roster
 
 Maintain this table. It generates the marked region in `CLAUDE.md` and `AGENTS.md`.
 
-| Class | Claude | Codex (OpenAI) | Google | DeepSeek |
-| --- | --- | --- | --- | --- |
-| A — locate/collect/extract | Haiku | Luna | *fill in* | *fill in* |
-| B — bounded implementation | Sonnet | Terra | *fill in* | *fill in* |
-| B — reason/design/decide | Opus | Sol | *fill in* | *fill in* |
-| B — hardest calls | Fable | Sol | *fill in* | *fill in* |
+| Class | Effort | Claude | Codex (OpenAI) | Google | DeepSeek |
+| --- | --- | --- | --- | --- | --- |
+| A — locate/collect/extract | low | Haiku | Luna | *fill in* | *fill in* |
+| B — bounded implementation | medium | Sonnet | Terra | *fill in* | *fill in* |
+| B — reason/design/decide/review | high | Opus | Sol | *fill in* | *fill in* |
+| B — hardest calls | high | Fable | Sol | *fill in* | *fill in* |
 
-Rows are task classes, columns are providers. Add a provider by adding a column; never by adding prose to a governance file.
+Rows are task classes, columns are providers. Effort is a level word (low, medium, high), not a provider's parameter name, so it reads the same on every runtime; a runtime with no effort setting ignores the column. Add a provider by adding a column; never by adding prose to a governance file.
 
 Verify a tier name against the runtime before writing it into a project. A wrong model id fails loudly at call time, which is survivable — but a *plausible* wrong name that silently resolves to a different tier is not.
 
@@ -59,11 +61,11 @@ Both governance files carry this, byte-identical, between markers. Keep it to th
 
 ```markdown
 <!-- BEGIN model-tiers -->
-| Task class | Claude | Codex |
-| --- | --- | --- |
-| Locate, collect, extract | Haiku | Luna |
-| Bounded implementation | Sonnet | Terra |
-| Reason, design, decide, write | Opus (Fable for the hardest calls) | Sol |
+| Task class | Effort | Claude | Codex |
+| --- | --- | --- | --- |
+| Locate, collect, extract | low | Haiku | Luna |
+| Bounded implementation | medium | Sonnet | Terra |
+| Reason, design, decide, write, review | high | Opus (Fable for the hardest calls) | Sol |
 <!-- END model-tiers -->
 ```
 
@@ -73,7 +75,7 @@ The validator requires both regions to match exactly and skips leak detection in
 
 The governance files state the routing rule in class terms, so the prose survives every model release:
 
-> Delegate only reconnaissance, and only to the cheapest tier: it **locates, collects, extracts** and returns a distilled brief — paths, line ranges, facts. It never synthesises. Root-cause analysis, design, integration, edits and decisions stay with the main agent on a top tier.
+> Reconnaissance goes to the cheapest tier: it **locates, collects, extracts** and returns a distilled brief — paths, line ranges, facts. It never synthesises. Any other delegation needs the maintainer's yes and runs on the lowest tier and effort that fits. Root-cause analysis, design, integration, edits and decisions stay with the main agent.
 
 **[Claude Code]** may name the concrete tier at the call site, e.g. `model: haiku`, since the mechanism is Claude-specific anyway.
 
@@ -81,4 +83,4 @@ The governance files state the routing rule in class terms, so the prose survive
 
 ## Delegation is still off by default
 
-Tier routing is not a licence to delegate. The baseline in `agent-behavior-baseline.md` holds: **no delegation by default**, one sub-run at a time, and only for a large mechanical sweep or a broad unknown file surface. Choosing the right tier for a delegation that should not have happened saves nothing.
+Tier routing is not a licence to delegate. The baseline in `agent-behavior-baseline.md` holds: **no delegation by default**, one sub-run at a time, and only for reconnaissance or for a delegation the maintainer approved, most often a fresh reviewer. Choosing the right tier for a delegation that should not have happened saves nothing.

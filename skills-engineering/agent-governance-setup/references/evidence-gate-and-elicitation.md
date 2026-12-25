@@ -48,7 +48,7 @@ Naming where you looked matters: it proves the ask is not laziness, and it tells
 
 ## Clarification loop
 
-One question per turn. Wait for the answer. Never batch four questions into a wall of text, and never proceed on an unanswered one.
+One unresolved field per question. Wait for the answer, and never proceed on an unanswered one. In plain chat, ask one question per turn so none gets buried in a wall of text; where the runtime has a structured-choice tool, a few short questions may share one call.
 
 Each question must:
 

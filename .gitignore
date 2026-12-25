@@ -23,6 +23,9 @@ Thumbs.db
 !.claude/rules/
 !.claude/rules/**
 
+# Agent scratch: intermediate files the agent creates and deletes
+.agent-scratch/
+
 # Python — the validator is stdlib-only, but running it leaves bytecode
 __pycache__/
 *.pyc

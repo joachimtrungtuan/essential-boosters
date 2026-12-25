@@ -22,7 +22,7 @@ Two failure directions, both real. Write a runtime-specific mechanic as though u
 
 ## Think before coding
 
-State assumptions explicitly; if uncertain, ask. Multiple interpretations → present them, do not pick silently. Simpler approach exists → say so. Something unclear → stop, name it, ask.
+State assumptions explicitly. Ask when the answer changes what gets built and the repo cannot answer it; otherwise state the assumption and continue. Interpretations that lead to different results → present them, do not pick silently. Simpler approach exists → say so.
 
 Write the minimum that solves the problem. No speculative features, no single-use abstractions, no unrequested flexibility, no error handling for impossible scenarios. If 200 lines could be 50, write 50.
 
@@ -30,22 +30,29 @@ Write the minimum that solves the problem. No speculative features, no single-us
 
 **Verifiable success criteria.** Define how the change will be checked before writing it, then verify. For multi-step work, state the plan as steps each with its own check.
 
+**Plain final answers.** When a task is done, say in simple words what changed and what was checked, with a short example where it makes the point clearer. Say what was skipped and why.
+
 ## Context discipline (non-negotiable)
 
 Context is scarce; flooding it causes thrashing — more searches, more noise, wrong or stuck.
 
-- **Bounded search.** Cap search output at ~50 matches. More → refine the query (narrower path, narrower file glob, sharper pattern, result limit). "Too many results" means *be more specific*, not read further.
-- **Bounded reads.** Small files whole; large files in ~100-line windows, targeting the range you need. Track line numbers as you read — editing lines 47–52 means referencing 47–52, not re-reading the file to count.
-- **Never re-read a file already in context.**
-- **Validate after every edit.** For a skill, that is the skill validator; for a script, run it. Fix a syntax error before anything else, not after ten steps are burned.
+- **Bounded search.** Aim for about 50 matches per search; past that the answer is buried. More → refine the query (narrower path, narrower file glob, sharper pattern, result limit) rather than read further.
+- **Bounded reads.** Read what the task needs: a file of a few hundred lines in one go, a larger one in windows around the part you need. Track line numbers as you read — editing lines 47–52 means referencing 47–52, not re-reading the file to count.
+- **Don't re-read a file already in context**, unless it changed on disk or the context was compacted since you read it.
+- **Validate after each batch of related edits**, once rather than once per edit. For a skill, that is the skill validator; for a script, run it. Fix a syntax error before anything else, not after ten steps are burned.
 
 ## Delegation
 
-**Default: no delegation.** Keep work in the main context. Do not hand off because a task is broad, touches many files, or would finish faster in parallel. Time and speed rank below wise context use.
+**Default: no delegation.** Keep work in the main context; every handoff drops detail and costs context. A task being broad, touching many files, or finishing faster in parallel is not a reason to delegate.
 
-**Exception:** a large mechanical sweep, or a broad/unknown file surface needing more than about ten files at once. Then delegate reconnaissance to **one** sub-run on the cheapest capable model your runtime offers, returning only a distilled brief — paths, line ranges, specific facts. The cheap run **locates, collects, extracts**. It never synthesises.
+**Two cases earn a sub-run:**
 
-Root-cause analysis, design, integration, edits and decisions stay with the main agent. Surface already small and knowable → read it directly instead of delegating.
+- **Reconnaissance, no approval needed.** A large mechanical sweep, or a broad/unknown file surface needing more than about ten files at once: **one** sub-run on the cheapest capable model your runtime offers, returning only a distilled brief — paths, line ranges, specific facts. It **locates, collects, extracts**; it never synthesises. Surface already small and knowable → read it directly.
+- **Anything else, only with the maintainer's yes.** The main use is a fresh reviewer for finished work: a run that did not write the change sees what you no longer can. Say what you want to delegate and why, ask the maintainer in chat, and delegate after they approve.
+
+**Delegate to a specific role, never a generic one.** Use the named agent or role your runtime offers for the task, or give the sub-run one narrow role written for it. If none fits, ask the maintainer which to use, or do the work yourself.
+
+Root-cause analysis, design, integration, edits and decisions stay with the main agent.
 
 **One at a time.** Never run delegated sub-runs concurrently unless the maintainer explicitly asks and it is genuinely necessary. Sequential wins here, and this file overrides any standing guidance of yours that encourages parallel work.
 
@@ -53,19 +60,38 @@ Scope every delegated prompt explicitly: task, files to read, files it may modif
 
 ### Model tiers
 
-Cheapest tier locates, collects, extracts. Top tier reasons, designs, decides, writes.
+Cheapest tier locates, collects, extracts. Top tier reasons, designs, decides, writes, reviews. Use the lowest tier and effort that fits the task, and name both each time you delegate.
 
 <!-- BEGIN model-tiers -->
-| Task class | Claude | Codex |
-| --- | --- | --- |
-| Locate, collect, extract | Haiku | Luna |
-| Bounded implementation | Sonnet | Terra |
-| Reason, design, decide, write | Opus (Fable for the hardest calls) | Sol |
+| Task class | Effort | Claude | Codex |
+| --- | --- | --- | --- |
+| Locate, collect, extract | low | Haiku | Luna |
+| Bounded implementation | medium | Sonnet | Terra |
+| Reason, design, decide, write, review | high | Opus (Fable for the hardest calls) | Sol |
 <!-- END model-tiers -->
 
 ## Right-size the ceremony, never skip it
 
-Plan → implement → test → review, update-log entries, and docs sync stay **mandatory**. What scales is their *depth*, not their existence. A one-line fix earns an update-log entry with a terse inline plan; a real feature warrants the full chain. Precision comes from *doing* each step, not from spending maximum effort on it.
+Plan → implement → test → review, update-log entries, and docs sync stay **mandatory**. What scales is their *depth*, not their existence. A one-line fix earns an update-log entry with a terse inline plan; a real feature warrants the full chain. How much to test at each step is set in *Verify, commit, clean up*. Precision comes from *doing* each step, not from spending maximum effort on it.
+
+## Verify, commit, clean up
+
+Checks cost machine time and review tokens, so match the check to the change and run it once.
+
+| Change | Check |
+| --- | --- |
+| One unit (a script, a reference, a template) | run that script, or re-read that file's own claims against its source |
+| Two parts that talk to each other | the one check that joins them, e.g. the validator against the template it reads |
+| A finished unit of work, about to be committed | the full check, once |
+| Risky or hard to reproduce | as much as it needs |
+
+Do not re-run passing checks, benchmark, or compare old and new unless asked. The full check here is `python3 skills-engineering/agent-governance-setup/scripts/verify-governance.py .` plus a run of every script the change touched.
+
+**Look before you build.** Use the cheapest view that answers the question: run a changed script against a throwaway folder, not against a real project. This repo has no build or render step.
+
+**Commits.** Commit locally, without being asked, when one coherent unit works (a feature, a fix, a refactor) and the full check passes. Batch small related edits into that one commit. Never push unless asked. If the maintainer says to hold commits, the full check waits too, while the narrow check for what you just changed still runs; resume both when they say the work is final.
+
+**Scratch and caches.** Write intermediate files to `.agent-scratch/`. Before each commit and at the end of a task, delete the files you created. Regenerable tool caches may be cleared only from this list: none. Never clear installed dependencies or output the maintainer asked for. Anything you did not create this session, or cannot place, is the maintainer's: leave it, list it, ask.
 
 ## Keep `INDEX.md` current — non-negotiable
 
@@ -87,7 +113,7 @@ Each entry states **what changed**, **why**, **what alternative was considered**
 
 **Conventional commits. No AI references of any kind** — no tool attribution in commit messages, no generated-by lines in PR bodies, no co-author trailers naming an AI. **If your runtime adds any of these by default, suppress it.**
 
-Never commit secrets, tokens, keys, or personal data. Local agent-tool state stays untracked, while repo-level agent rules are tracked deliberately so they travel with the repo. No lockfile — this repo has no dependencies. Do not commit or push unless asked.
+Never commit secrets, tokens, keys, or personal data. Local agent-tool state stays untracked, while repo-level agent rules are tracked deliberately so they travel with the repo. No lockfile — this repo has no dependencies. Commit locally when a coherent unit is done and the full check passes; never push unless asked.
 
 ## Working in this repo
 

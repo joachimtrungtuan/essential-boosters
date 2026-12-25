@@ -25,6 +25,7 @@ Thumbs.db
 .gemini/
 
 # Transient tool output
+.agent-scratch/
 playwright-output/
 screenshots/
 repomix-output.xml
