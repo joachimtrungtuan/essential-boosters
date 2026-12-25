@@ -3,6 +3,8 @@
     "ask": [
       "Edit(/.agent-workflow.json)",
       "Edit(/.claude/hooks/**)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/settings.local.json)",
       "Bash(REPLACE-WITH-EXPENSIVE-COMMAND *)"
     ]
   },

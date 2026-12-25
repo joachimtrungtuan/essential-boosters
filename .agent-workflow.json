@@ -1,0 +1,8 @@
+{
+  "full_suite": ["python3 skills-engineering/agent-governance-setup/scripts/verify-governance.py ."],
+  "scratch_dir": ".agent-scratch",
+  "caches": [],
+  "generic_agents": ["general-purpose", "claude"],
+  "recon_agents": ["Explore"],
+  "confirm_spawns": true
+}

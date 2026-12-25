@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -28,6 +29,9 @@ from pathlib import Path
 # Global git options that take a separate value, skipped to reach the subcommand.
 GIT_OPTS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace",
                        "--exec-path", "--super-prefix", "--config-env"}
+# Backstop on the raw text, for anything the tokeniser reads differently
+# from the shell: `git ... commit` within one simple command.
+COMMIT_RE = re.compile(r"(?:^|[\s;&|(`])git\b[^;&|\n]*?\bcommit\b")
 TAIL_LINES = 40
 
 
@@ -38,9 +42,13 @@ def is_commit(command: str, depth: int = 0) -> bool:
     while missing a commit defeats the gate. A command that cannot be parsed
     counts as a commit when it mentions both words.
     """
+    command = command.replace("\\\n", "")  # the shell joins continued lines
+    if COMMIT_RE.search(command):
+        return True
     try:
         lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
         lexer.whitespace_split = True
+        lexer.commenters = ""  # a mid-word `#` is not a comment to the shell
         tokens = [tok.strip("`") for tok in lexer]
     except ValueError:
         return "git" in command and "commit" in command

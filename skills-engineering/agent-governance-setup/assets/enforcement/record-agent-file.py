@@ -66,7 +66,7 @@ def main() -> int:
     except ValueError:
         return 0  # outside the project: not ours to track
     line = rel.as_posix()
-    if "\n" in line or "\r" in line:
+    if len(line.splitlines()) != 1 or any(ord(ch) < 32 or ord(ch) == 127 for ch in line):
         return 0  # one path per line: a line break in a name would forge entries
 
     scratch = scratch_dir(root)

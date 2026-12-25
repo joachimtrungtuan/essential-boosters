@@ -8,6 +8,9 @@
 - `install-enforcement.py`: exits 2 before any write when `.claude`, `.claude/hooks`, `settings.json`, the config or a hook script is a symlink. Merges two `permissions.ask` rules guarding the config and the hook scripts.
 - Snippet and reference updated to match; limits list extended.
 
+- Second pass, same day: gate strips line continuations, turns off `shlex` comment handling and keeps the old regex as a backstop on the raw text; recorder rejects control characters and cleanup splits the manifest on `\n` only, so both read a name the same way; guard rules extended to `.claude/settings.json` and `.claude/settings.local.json`.
+- This repo: hooks installed (`.claude/hooks/`, `.claude/settings.json`, `.agent-workflow.json`), `full_suite` = the governance validator. Ignore file changed from `.claude/` to `.claude/*` with exceptions, so rules, settings and hooks are tracked (the old form could not re-include anything under an excluded folder).
+
 **Why**
 
 Automated security review of the hooks commit: the gate runs `full_suite` from an agent-writable file with no prompt (permission bypass), the commit regex could be dodged, and three scripts followed symlinks or unchecked config paths.

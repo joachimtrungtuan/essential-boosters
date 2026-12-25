@@ -117,7 +117,9 @@ def clean_scratch(root: Path, scratch: Path, dry: bool, out: dict) -> None:
         out["refused"].append("manifest: is a symlink, nothing cleaned")
         return
     try:
-        entries = manifest.read_text(encoding="utf-8").splitlines()
+        # Split on the newline only, as the recorder writes it: `splitlines`
+        # would also break a name at other separators and forge entries.
+        entries = manifest.read_text(encoding="utf-8").split("\n")
     except OSError:
         entries = []
     listed: list[str] = []

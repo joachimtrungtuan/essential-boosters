@@ -17,11 +17,15 @@ Thumbs.db
 .opencode/
 .gemini/
 
-# Local Claude Code state. Repo-level rules stay tracked so every agent
-# working here gets them; everything else under .claude/ is per-machine.
-.claude/
+# Local Claude Code state. Repo-level rules, the shared settings and the
+# enforcement hooks stay tracked so every agent working here gets them;
+# everything else under .claude/ is per-machine.
+.claude/*
 !.claude/rules/
 !.claude/rules/**
+!.claude/settings.json
+!.claude/hooks/
+!.claude/hooks/**
 
 # Agent scratch: intermediate files the agent creates and deletes
 .agent-scratch/

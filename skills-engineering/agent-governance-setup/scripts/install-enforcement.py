@@ -35,8 +35,10 @@ HOOK_SCRIPTS = ("subagent-guard.py", "record-agent-file.py", "commit-gate.py",
                 "agent-cleanup.py")
 CONFIG_NAME = ".agent-workflow.json"
 # The hooks run commands from the config without a prompt, so an edit to the
-# config or to a hook script must be confirmed by the maintainer.
-GUARD_RULES = ("Edit(/.agent-workflow.json)", "Edit(/.claude/hooks/**)")
+# config, to a hook script, or to the settings that register and guard them
+# must be confirmed by the maintainer.
+GUARD_RULES = ("Edit(/.agent-workflow.json)", "Edit(/.claude/hooks/**)",
+               "Edit(/.claude/settings.json)", "Edit(/.claude/settings.local.json)")
 
 
 def unsafe_targets(root: Path) -> list[str]:
