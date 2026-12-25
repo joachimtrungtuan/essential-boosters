@@ -20,7 +20,9 @@ from pathlib import Path
 DEFAULT_SCRATCH = ".agent-scratch"
 
 
-def scratch_dir(root: Path) -> Path:
+def scratch_dir(root: Path) -> Path | None:
+    """The scratch folder, or None when the configured one is not a real
+    folder inside the project (absolute, climbing out, or behind a symlink)."""
     name = DEFAULT_SCRATCH
     try:
         data = json.loads((root / ".agent-workflow.json").read_text(encoding="utf-8"))
@@ -28,7 +30,17 @@ def scratch_dir(root: Path) -> Path:
             name = data["scratch_dir"] or DEFAULT_SCRATCH
     except (OSError, ValueError):
         pass
-    return root / name
+    if os.path.isabs(name):
+        return None
+    path = Path(os.path.normpath(root / name))
+    try:
+        if root not in path.parents:
+            return None
+        if path.is_symlink() or path.parent.resolve() != path.parent:
+            return None
+    except OSError:
+        return None
+    return path
 
 
 def main() -> int:
@@ -53,17 +65,23 @@ def main() -> int:
         rel = target.relative_to(root)
     except ValueError:
         return 0  # outside the project: not ours to track
+    line = rel.as_posix()
+    if "\n" in line or "\r" in line:
+        return 0  # one path per line: a line break in a name would forge entries
 
     scratch = scratch_dir(root)
+    if scratch is None:
+        return 0
     manifest = scratch / "manifest.txt"
     if target == manifest:
         return 0
     try:
         scratch.mkdir(parents=True, exist_ok=True)
-        with manifest.open("a", encoding="utf-8") as fh:
-            fh.write(rel.as_posix() + "\n")
+        flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+        with os.fdopen(os.open(manifest, flags, 0o644), "a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
     except OSError:
-        pass
+        pass  # includes a symlinked manifest, which is never followed
     return 0
 
 

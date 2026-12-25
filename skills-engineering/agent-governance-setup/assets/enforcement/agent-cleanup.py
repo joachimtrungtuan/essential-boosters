@@ -26,12 +26,35 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 DEFAULT_SCRATCH = ".agent-scratch"
 MANIFEST_NAME = "manifest.txt"
 # Never a cache, whatever the config says: installed dependencies and repo state.
 PROTECTED_NAMES = {".git", "node_modules", "vendor", ".venv", "venv", "env"}
+
+
+def protected(root: Path, path: Path) -> bool:
+    """True for repository state and installed dependencies.
+
+    Names are compared case-folded, since the common macOS and Windows file
+    systems ignore case. `.git` is refused anywhere in the path; a dependency
+    folder only as the last part, so a cache inside one stays clearable. The
+    real git directory is checked too, for worktrees and relocated git dirs.
+    """
+    parts = [part.casefold() for part in path.relative_to(root).parts]
+    if ".git" in parts or parts[-1] in PROTECTED_NAMES:
+        return True
+    try:
+        found = subprocess.run(["git", "rev-parse", "--absolute-git-dir"],
+                               cwd=root, capture_output=True, text=True)
+    except OSError:
+        return False
+    if found.returncode != 0 or not found.stdout.strip():
+        return False
+    git_dir, real = Path(found.stdout.strip()).resolve(), path.resolve()
+    return real == git_dir or git_dir in real.parents or real in git_dir.parents
 
 
 def load_config(root: Path) -> dict:
@@ -90,6 +113,9 @@ def git_tracks(root: Path, path: Path) -> bool:
 
 def clean_scratch(root: Path, scratch: Path, dry: bool, out: dict) -> None:
     manifest = scratch / MANIFEST_NAME
+    if manifest.is_symlink():
+        out["refused"].append("manifest: is a symlink, nothing cleaned")
+        return
     try:
         entries = manifest.read_text(encoding="utf-8").splitlines()
     except OSError:
@@ -137,7 +163,11 @@ def clean_scratch(root: Path, scratch: Path, dry: bool, out: dict) -> None:
                     path.rmdir()
 
     if not dry and manifest.is_file():
-        manifest.write_text("".join(f"{r}\n" for r in remaining), encoding="utf-8")
+        # Write beside the manifest and swap it in, so a link is never followed.
+        fd, tmp = tempfile.mkstemp(dir=scratch, prefix=".manifest-")
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write("".join(f"{r}\n" for r in remaining))
+        os.replace(tmp, manifest)
 
 
 def clean_caches(root: Path, caches, dry: bool, out: dict) -> None:
@@ -148,7 +178,7 @@ def clean_caches(root: Path, caches, dry: bool, out: dict) -> None:
         path = inside(root, raw)
         if path is None:
             out["refused"].append(f"{raw}: outside the project, or reached through a symlink")
-        elif path.name in PROTECTED_NAMES:
+        elif protected(root, path):
             out["refused"].append(f"{raw}: dependency or repository folder, not a cache")
         elif path.is_symlink():
             out["refused"].append(f"{raw}: symlink")
@@ -184,7 +214,7 @@ def main() -> int:
     scratch = inside(root, str(cfg.get("scratch_dir") or DEFAULT_SCRATCH))
     out: dict = {"dry_run": args.dry_run, "deleted": [], "caches_cleared": [],
                  "kept": [], "unlisted": [], "refused": []}
-    if scratch is None or scratch.is_symlink() or scratch.name in PROTECTED_NAMES:
+    if scratch is None or scratch.is_symlink() or protected(root, scratch):
         out["refused"].append("scratch_dir: must be a real folder inside the project")
     else:
         clean_scratch(root, scratch, args.dry_run, out)

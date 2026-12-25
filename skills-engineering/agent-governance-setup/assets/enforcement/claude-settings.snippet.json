@@ -1,6 +1,10 @@
 {
   "permissions": {
-    "ask": ["Bash(REPLACE-WITH-EXPENSIVE-COMMAND *)"]
+    "ask": [
+      "Edit(/.agent-workflow.json)",
+      "Edit(/.claude/hooks/**)",
+      "Bash(REPLACE-WITH-EXPENSIVE-COMMAND *)"
+    ]
   },
   "hooks": {
     "PreToolUse": [

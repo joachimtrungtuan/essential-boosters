@@ -108,7 +108,7 @@ python3 scripts/install-enforcement.py <project-root> --install  # add what is m
 python3 scripts/install-enforcement.py <project-root> --update   # also replace files that differ
 ```
 
-The script copies the hook scripts to `.claude/hooks/`, merges the hook entries into `.claude/settings.json`, and creates `.agent-workflow.json` from the template when there is none. It merges and never replaces: existing hooks and permissions stay, an entry is added only when nothing already runs that script, and an existing config file is left alone. Ask the maintainer before `--install` or `--update`; for a file reported as "differs", show the diff first, since the difference may be their own edit.
+The script copies the hook scripts to `.claude/hooks/`, merges the hook entries into `.claude/settings.json`, and creates `.agent-workflow.json` from the template when there is none. It also merges two `permissions.ask` rules, `Edit(/.agent-workflow.json)` and `Edit(/.claude/hooks/**)`: the commit gate runs the config's commands without a prompt, so an edit to the config or to a hook script must be confirmed by the maintainer. It stops without writing when any target is a symlink or sits behind one. It merges and never replaces: existing hooks and permissions stay, an entry is added only when nothing already runs that script, and an existing config file is left alone. Ask the maintainer before `--install` or `--update`; for a file reported as "differs", show the diff first, since the difference may be their own edit.
 
 After an install, by hand:
 
@@ -123,7 +123,10 @@ After an install, by hand:
 
 - The manifest hook sees files created through the agent's file-writing tool. A file created by a shell command is not recorded, so the cleanup script leaves it alone and reports it if it sits in the scratch folder. That errs toward keeping, on purpose.
 - A manifest entry outside the scratch folder is never deleted: it is probably real work. It is reported until git tracks it.
-- The cleanup script refuses a cache path that is a dependency folder, holds files git tracks, is a symlink, or leaves the project.
+- The cleanup script refuses a cache path that is a dependency folder, lies in or around the repository's own git folder, holds files git tracks, is a symlink, or leaves the project.
+- The two `permissions.ask` rules cover the agent's file-editing tools. A shell command can still rewrite `.agent-workflow.json` without that prompt, so the maintainer reads a diff of that file as they would a diff of a build script.
+- A config file that exists but is not valid JSON stops every agent commit until it is fixed; a missing one lets commits through.
+- The commit gate recognises `git commit` behind options, paths and `sh -c`. It does not see a git alias for commit.
 - `commit-gate.py` gates the agent's commits only; a commit the maintainer makes in their own terminal is not checked. `git commit --no-verify` skips the plain-git `pre-commit` hook. That switch belongs to the maintainer; the agent does not use it.
 - The hook matcher is best-effort on unusual shell syntax, so the commit gate backs the prose rule and does not replace it.
 - The config is read as data. A hook never executes anything from it except the `full_suite` commands, which the maintainer wrote and approved.

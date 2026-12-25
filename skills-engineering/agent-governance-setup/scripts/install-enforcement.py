@@ -8,15 +8,18 @@ differ. Everything lands inside the project (`.claude/hooks/`,
 `.claude/settings.json`, `.agent-workflow.json`), never in user-level settings.
 
 The settings file is merged, never replaced: a hook entry is added only when
-no existing entry already runs the same script, and nothing is removed. The
-`permissions` block of the snippet is not merged; those rules are per project
-and written by hand. An existing `.agent-workflow.json` is never touched.
+no existing entry already runs the same script, and nothing is removed. From
+the snippet's `permissions` block only the rules that guard the config and the
+hook scripts are merged; the expensive-command rules are per project and
+written by hand. An existing `.agent-workflow.json` is never touched. A target
+that is a symlink, or sits behind one, is refused before anything is written.
 
 Usage:
     python3 install-enforcement.py PROJECT_ROOT [--install | --update] [--json]
 
 Exit 0 when everything is current, 1 when something is missing or differs,
-2 on a bad root or a settings file that is not valid JSON. Standard library only.
+2 on a bad root, a symlinked target, or a settings file that is not valid JSON.
+Standard library only.
 """
 
 from __future__ import annotations
@@ -31,6 +34,18 @@ ASSETS = Path(__file__).resolve().parent.parent / "assets" / "enforcement"
 HOOK_SCRIPTS = ("subagent-guard.py", "record-agent-file.py", "commit-gate.py",
                 "agent-cleanup.py")
 CONFIG_NAME = ".agent-workflow.json"
+# The hooks run commands from the config without a prompt, so an edit to the
+# config or to a hook script must be confirmed by the maintainer.
+GUARD_RULES = ("Edit(/.agent-workflow.json)", "Edit(/.claude/hooks/**)")
+
+
+def unsafe_targets(root: Path) -> list[str]:
+    """Write targets that are symlinks or would resolve outside the project."""
+    targets = [root / ".claude", root / ".claude" / "hooks",
+               root / ".claude" / "settings.json", root / CONFIG_NAME]
+    targets += [root / ".claude" / "hooks" / name for name in HOOK_SCRIPTS]
+    return [path.relative_to(root).as_posix() for path in targets
+            if path.is_symlink() or path.parent.resolve() != path.parent]
 
 
 def script_of(handler: dict) -> str:
@@ -63,6 +78,11 @@ def main() -> int:
         print(f"not a directory: {root}", file=sys.stderr)
         return 2
     write = args.install or args.update
+    bad = unsafe_targets(root)
+    if bad:
+        print("refusing to read or write through a symlink: " + ", ".join(bad),
+              file=sys.stderr)
+        return 2
     hooks_dir = root / ".claude" / "hooks"
     settings_path = root / ".claude" / "settings.json"
     status: dict[str, str] = {}
@@ -71,9 +91,6 @@ def main() -> int:
     for name in HOOK_SCRIPTS:
         src, dst = ASSETS / name, hooks_dir / name
         key = f".claude/hooks/{name}"
-        if dst.is_symlink():
-            status[key] = "symlink, left alone"
-            continue
         if not dst.exists():
             state = "missing"
         elif dst.read_bytes() == src.read_bytes():
@@ -105,19 +122,34 @@ def main() -> int:
     for group in snippet["hooks"]["PreToolUse"]:
         name = script_of(group["hooks"][0])
         status[f"settings hook: {name}"] = "missing" if group in absent else "current"
-    if absent and write:
+    perms = settings.get("permissions")
+    asks = perms.get("ask") if isinstance(perms, dict) else None
+    rules_absent = [r for r in GUARD_RULES if not isinstance(asks, list) or r not in asks]
+    for rule in GUARD_RULES:
+        status[f"permission ask: {rule}"] = "missing" if rule in rules_absent else "current"
+
+    if (absent or rules_absent) and write:
         hooks = settings.setdefault("hooks", {})
         if not isinstance(hooks, dict) or not isinstance(hooks.setdefault("PreToolUse", []), list):
             print(f"{settings_path}: 'hooks' has an unexpected shape; merge by hand",
                   file=sys.stderr)
             return 2
+        perms = settings.setdefault("permissions", {})
+        if not isinstance(perms, dict) or not isinstance(perms.setdefault("ask", []), list):
+            print(f"{settings_path}: 'permissions' has an unexpected shape; merge by hand",
+                  file=sys.stderr)
+            return 2
         hooks["PreToolUse"].extend(absent)
+        perms["ask"].extend(rules_absent)
         settings_path.parent.mkdir(parents=True, exist_ok=True)
         settings_path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
         for group in absent:
             name = script_of(group["hooks"][0])
             status[f"settings hook: {name}"] = "current"
             changed.append(f"settings hook: {name}")
+        for rule in rules_absent:
+            status[f"permission ask: {rule}"] = "current"
+            changed.append(f"permission ask: {rule}")
 
     config = root / CONFIG_NAME
     if config.exists():
