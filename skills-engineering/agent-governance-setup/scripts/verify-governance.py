@@ -29,6 +29,7 @@ EXEMPT_DIRS = {
     ".next", ".venv", "__pycache__", ".pytest_cache", "coverage",
     "storybook-static", ".turbo", ".cache", ".vercel",
     ".claude", ".agentkit", ".agents", ".codex", ".opencode", ".gemini",
+    ".agent-scratch",  # the agent's scratch folder: transient, never mapped
 }
 EXEMPT_FILE_PREFIXES = (".",)
 
