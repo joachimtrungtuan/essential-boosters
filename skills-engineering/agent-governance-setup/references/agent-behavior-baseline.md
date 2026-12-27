@@ -65,7 +65,7 @@ Root-cause analysis, design, integration, edits and decisions stay with the main
 
 Scope every delegated prompt: task, files to read, files it may modify, acceptance criteria, constraints, where to write its report. **Never pass full conversation history** — summarise only what the subtask needs.
 
-**[Claude Code]** call them subagents, ask through `AskUserQuestion`, name the concrete cheap tier (`model: haiku`) and the agent types available, say that the generic agent type is never used, and state explicitly that this **overrides** any parallel-work guidance in the user-level rules files — otherwise those rules win against vague prose.
+**[Claude Code]** call them subagents, ask through `AskUserQuestion`, point at the cheapest tier in the marked model-tier region rather than naming a model in prose, name the agent types available, say that the generic agent type is never used, and state explicitly that this **overrides** any parallel-work guidance in the user-level rules files — otherwise those rules win against vague prose.
 
 **[Other runtimes]** call them sub-runs or delegated runs, ask in chat and wait for a yes, allow a narrow role written for the task where the runtime has no named agents, phrase the tier as "the cheapest capable model your runtime offers", and state the sequential rule directly with no rules-file path.
 

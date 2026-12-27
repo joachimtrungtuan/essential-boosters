@@ -54,8 +54,8 @@ HEADING_ALIASES = {
 AGENTS_LEAKS_ERROR = [
     (r"AskUserQuestion", "Claude-only tool name"),
     (r"\bSkill tool\b", "Claude-only tool name"),
-    (r"model:\s*(haiku|sonnet|opus|fable)", "Claude-only model directive"),
     (r"Co-Authored-By", "Claude harness-specific trailer"),
+    (r"Generated with \[?Claude Code", "Claude harness-specific attribution"),
     (r"`(Read|Grep|Glob|Edit|Write|Bash|Task|TodoWrite|WebFetch)`",
      "Claude-only tool name"),
     (r"\.claude/", "Claude-only path"),
@@ -75,6 +75,27 @@ CLAUDE_LEAKS_WARN = [
     (r"your runtime", "generic mirror phrasing; name the Claude tool instead"),
     (r"cheapest capable model your runtime", "generic mirror phrasing"),
     (r"\bsub-run", "mirror terminology; Claude Code calls these subagents"),
+]
+
+# Model names go stale faster than the rules around them, so in both files
+# they live only inside the marked model-tiers region. These are scanned on
+# every line outside that region, the platform section included.
+MODEL_LEAKS_ERROR = [
+    (r"model\s*[:=]\s*[\"'`]?(haiku|sonnet|opus|fable)",
+     "model directive outside the model-tiers region"),
+    (r"\bclaude-(haiku|sonnet|opus|fable)", "model id outside the model-tiers region"),
+]
+# A bare name is also an ordinary word (Opus is an audio codec), so it is
+# reported for review rather than failing the project.
+MODEL_LEAKS_WARN = [
+    (r"\b(Haiku|Sonnet|Opus|Fable)\b",
+     "looks like a model name outside the model-tiers region"),
+]
+# Errors in CLAUDE.md. Unlike the warnings this is scanned in the platform
+# section too, which is where the skill-invocation line lives.
+CLAUDE_LEAKS_ERROR = [
+    (r"(?i)activate a skill by reading|read(ing)? (its|the) `?SKILL\.md`? and follow",
+     "mirror-side skill invocation; Claude Code invokes skills with the Skill tool"),
 ]
 
 MARKED_REGION_RE = re.compile(
@@ -123,19 +144,27 @@ def read(path: Path) -> str | None:
 
 
 def strip_marked_regions(text: str) -> str:
-    """Remove BEGIN/END regions — they are legitimately cross-platform."""
-    return MARKED_REGION_RE.sub("", text)
+    """Blank BEGIN/END regions — they are legitimately cross-platform.
+
+    Line breaks are kept so later line numbers still match the file.
+    """
+    return MARKED_REGION_RE.sub(lambda m: "\n" * m.group(0).count("\n"), text)
 
 
 def strip_platform_section(text: str) -> str:
-    """Remove the trailing platform-specific section from the marker onward."""
+    """Blank the platform-specific section: its heading to the next H2.
+
+    Only that section is exempt; whatever follows it is still scanned. Line
+    breaks are kept so later line numbers still match the file.
+    """
     idx = text.find(PLATFORM_MARKER)
     if idx == -1:
         return text
-    # Back up to the start of the heading line that precedes the marker.
-    head = text[:idx].rstrip("\n")
-    last_heading = head.rfind("\n## ")
-    return head[:last_heading] if last_heading != -1 else head
+    heading = text.rfind("\n## ", 0, idx)
+    start = heading + 1 if heading != -1 else idx
+    following = text.find("\n## ", idx)
+    end = following + 1 if following != -1 else len(text)
+    return text[:start] + "\n" * text[start:end].count("\n") + text[end:]
 
 
 def h2_headings(text: str) -> list[str]:
@@ -179,10 +208,25 @@ def check_presence(root: Path, rep: Report) -> dict[str, str]:
     return found
 
 
+def check_placeholders(rel: str, text: str, rep: Report) -> None:
+    for m in PLACEHOLDER_RE.finditer(text):
+        line = text[: m.start()].count("\n") + 1
+        rep.error(
+            "placeholder",
+            f"{rel}:{line} still contains an unfilled template placeholder",
+            rel,
+        )
+
+
 def check_length_and_placeholders(files: dict[str, str], rep: Report) -> None:
-    for rel in ("CLAUDE.md", "AGENTS.md"):
+    # Index files get their placeholder check in check_index_paths, which
+    # reads every index in the tree rather than the root one alone.
+    for rel in ("CLAUDE.md", "AGENTS.md", "update-logs/README.md"):
         text = files.get(rel)
         if text is None:
+            continue
+        check_placeholders(rel, text, rep)
+        if rel == "update-logs/README.md":
             continue
         n = len(text.splitlines())
         if n > LINE_CAP_HARD:
@@ -192,13 +236,6 @@ def check_length_and_placeholders(files: dict[str, str], rep: Report) -> None:
                 "length",
                 f"{rel} is {n} lines; target is under {LINE_CAP_WARN} "
                 f"— delegate detail to a reference file",
-                rel,
-            )
-        for m in PLACEHOLDER_RE.finditer(text):
-            line = text[: m.start()].count("\n") + 1
-            rep.error(
-                "placeholder",
-                f"{rel}:{line} still contains an unfilled template placeholder",
                 rel,
             )
 
@@ -226,6 +263,16 @@ def check_heading_parity(files: dict[str, str], rep: Report) -> None:
             "heading-parity",
             f"AGENTS.md has section '{a[key]}' with no counterpart in CLAUDE.md",
             "CLAUDE.md",
+        )
+    shared = (c.keys() & a.keys()) - {"platform-notes"}
+    order_c = [k for k in map(canonical_heading, h2_headings(claude)) if k in shared]
+    order_a = [k for k in map(canonical_heading, h2_headings(agents)) if k in shared]
+    if order_c != order_a:
+        rep.error(
+            "heading-parity",
+            "the pair's shared sections differ in order, or one file repeats "
+            "a section; AGENTS.md follows CLAUDE.md heading for heading",
+            "AGENTS.md",
         )
     for rel, text in (("CLAUDE.md", claude), ("AGENTS.md", agents)):
         if PLATFORM_MARKER not in text:
@@ -266,23 +313,32 @@ def check_marked_regions(files: dict[str, str], rep: Report) -> None:
 
 def check_leaks(files: dict[str, str], rep: Report) -> None:
     specs = (
-        ("AGENTS.md", AGENTS_LEAKS_ERROR, "ERROR"),
-        ("AGENTS.md", AGENTS_LEAKS_WARN, "WARN"),
-        ("CLAUDE.md", CLAUDE_LEAKS_WARN, "WARN"),
+        # file, patterns, level, skip platform section, skip portability lines
+        ("AGENTS.md", AGENTS_LEAKS_ERROR, "ERROR", True, True),
+        ("AGENTS.md", AGENTS_LEAKS_WARN, "WARN", True, True),
+        ("CLAUDE.md", CLAUDE_LEAKS_WARN, "WARN", True, True),
+        ("CLAUDE.md", CLAUDE_LEAKS_ERROR, "ERROR", False, True),
+        ("AGENTS.md", MODEL_LEAKS_ERROR, "ERROR", False, False),
+        ("AGENTS.md", MODEL_LEAKS_WARN, "WARN", False, False),
+        ("CLAUDE.md", MODEL_LEAKS_ERROR, "ERROR", False, False),
+        ("CLAUDE.md", MODEL_LEAKS_WARN, "WARN", False, False),
     )
-    for rel, patterns, level in specs:
+    for rel, patterns, level, skip_platform, skip_portability in specs:
         text = files.get(rel)
         if text is None:
             continue
-        scannable = strip_platform_section(strip_marked_regions(text))
+        scannable = strip_marked_regions(text)
+        if skip_platform:
+            scannable = strip_platform_section(scannable)
         for lineno, line in enumerate(scannable.splitlines(), start=1):
             lowered = line.lower()
             # A line about the mirror, or one enumerating several runtimes,
             # is discussing portability rather than instructing a runtime.
-            if "mirror" in lowered:
-                continue
-            if "claude code" in lowered and any(
-                other in lowered for other in ("codex", "cursor", "gemini", "copilot")
+            # A model name is out of place on such a line all the same.
+            if skip_portability and (
+                "mirror" in lowered
+                or "claude code" in lowered
+                and any(o in lowered for o in ("codex", "cursor", "gemini", "copilot"))
             ):
                 continue
             for pattern, why in patterns:
@@ -291,7 +347,7 @@ def check_leaks(files: dict[str, str], rep: Report) -> None:
                     rep.add(
                         level,
                         "platform-leak",
-                        f"{rel}: '{m.group(0)}' — {why}",
+                        f"{rel}:{lineno} '{m.group(0)}' — {why}",
                         rel,
                     )
 
@@ -325,6 +381,7 @@ def check_index_paths(root: Path, rep: Report) -> None:
         if text is None:
             rep.error("index-path", f"cannot read {rel_index}", rel_index)
             continue
+        check_placeholders(rel_index, text, rep)
         for lineno, line in enumerate(text.splitlines(), start=1):
             if not line.lstrip().startswith("|"):
                 continue
@@ -356,6 +413,15 @@ def visible_children(directory: Path) -> list[Path]:
     return out
 
 
+def names_entry(index_text: str, name: str) -> bool:
+    """True when the index names this entry as a whole path segment.
+
+    A bare substring test would count `docs` as listed by `mydocs/`.
+    """
+    pattern = rf"(?<![\w.-]){re.escape(name)}(?!-|\w|\.\w)"
+    return re.search(pattern, index_text) is not None
+
+
 def check_index_coverage(root: Path, files: dict[str, str], rep: Report) -> None:
     """Every index must list the children of its own folder.
 
@@ -383,7 +449,7 @@ def check_index_coverage(root: Path, files: dict[str, str], rep: Report) -> None
             name = child.name
             if name in ("INDEX.md", "CLAUDE.md", "AGENTS.md"):
                 continue
-            if name not in index_text:
+            if not names_entry(index_text, name):
                 rep.warn(
                     "index-coverage",
                     f"'{name}' exists {where} but is not listed in {rel_index}",
@@ -414,7 +480,7 @@ def check_nested_index(root: Path, rep: Report) -> None:
         for child in visible_children(directory):
             if not child.is_dir() or child.name in NO_INDEX_DIRS:
                 continue
-            if child.name not in index_text:
+            if not names_entry(index_text, child.name):
                 continue  # not mapped — index-coverage owns that finding
             if (child / "SKILL.md").is_file():
                 continue  # a skill's SKILL.md is already that folder's wayfinder
@@ -489,7 +555,12 @@ def check_gitignore(root: Path, files: dict[str, str], rep: Report) -> None:
 
     baseline = [(".DS_Store", "WARN"), (".env", "ERROR")]
     for pattern, level in baseline:
-        if not any(ln == pattern or ln.startswith(pattern) for ln in active):
+        # The file itself must be ignored at every depth: `.envrc` or
+        # `.env.example` alone share the prefix, and a root-anchored `/.env`
+        # leaves a nested one committable.
+        covering = {pattern, pattern + "*", "*" + pattern,
+                    "**/" + pattern, "**/" + pattern + "*"}
+        if not covering & set(active):
             rep.add(level, "gitignore", f".gitignore does not cover '{pattern}'", ".gitignore")
     if ".env" in joined and "!.env.example" not in joined:
         rep.warn(

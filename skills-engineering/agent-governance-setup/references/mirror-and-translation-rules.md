@@ -33,7 +33,7 @@ If a rule is worth stating for one audience it is worth stating for both. Droppi
 | Delegation noun | "Subagents" | "Delegation" / "sub-runs" |
 | Delegation approval | "ask with `AskUserQuestion`, and spawn after they approve" | "ask the maintainer in chat, and delegate after they approve" |
 | Specific, not generic | "Pick the named agent type built for the task." | "Use the named agent or role your runtime offers for the task, or give the sub-run one narrow role written for it." |
-| Cheap-tier model | names the concrete cheapest tier, e.g. `model: haiku` | "the cheapest capable model your runtime offers" — concrete names only inside the marked tier region |
+| Cheap-tier model | "the cheapest tier" — concrete names only inside the marked tier region | "the cheapest capable model your runtime offers" — concrete names only inside the marked tier region |
 | Section title | "Token discipline" | "Context discipline" |
 | Rules files | "`~/.claude/rules/*` apply except where this file overrides them." | restate the rule inline, or omit the path — other runtimes do not read it |
 | Hooks / wiring | may reference hooks and `.claude/` | state the behavior, not the mechanism |
@@ -52,9 +52,9 @@ Two HTML-comment markers make the mirror mechanically checkable.
 
 ```markdown
 <!-- BEGIN model-tiers -->
-| Tier | Claude | Codex | ... |
+| Task class | Effort | <provider> | <provider> |
 | --- | --- | --- | --- |
-| cheap | Haiku | Luna | ... |
+| Locate, collect, extract | low | <model> | <model> |
 <!-- END model-tiers -->
 ```
 
@@ -67,16 +67,19 @@ Regenerated from `model-routing-roster.md` into both files. The validator skips 
 <!-- platform-specific -->
 ```
 
-An H2 followed by that marker is exempt from heading-parity checking. Use it for the one trailing section per file that carries pure runtime mechanics. Do not use it to smuggle a project rule into one file only.
+The platform section — titled `Claude Code specifics` or `Runtime notes`, and carrying that marker — is exempt from heading-parity checking. The marker alone does not exempt a section under another title. Use it for the one trailing section per file that carries pure runtime mechanics. Do not use it to smuggle a project rule into one file only.
 
 ## Heading parity
 
-Both files carry the same H2 set, in the same order, except exempt sections and these permitted aliases:
+Both files carry the same H2 set, in the same order, except exempt sections and these permitted aliases. The validator errors on a missing counterpart and on shared sections in a different order.
 
 | `CLAUDE.md` | `AGENTS.md` |
 | --- | --- |
 | Token discipline | Context discipline |
 | Subagents | Delegation |
+| Claude Code specifics | Runtime notes |
+
+The last row names the exempt platform sections: either title is accepted, and a file lacking the section draws a warning.
 
 Keep the alias list short. A new alias means a new validator entry — add both together or the rule is not real.
 
@@ -84,13 +87,19 @@ Keep the alias list short. A new alias means a new validator entry — add both 
 
 The validator enforces these. Full pattern list lives in `scripts/verify-governance.py`.
 
-**Error if found in `AGENTS.md`:** `Skill tool` · `AskUserQuestion` · `Co-Authored-By: Claude` · `Generated with [Claude Code]` · `model: haiku` · `claude-opus` / `claude-sonnet` / `claude-haiku` / `claude-fable` · backticked Claude tool names (`` `Grep` ``, `` `Glob` ``, `` `WebFetch` ``, `` `TodoWrite` ``) · `~/.claude/`
+**Error if found in `AGENTS.md`:** `Skill tool` · `AskUserQuestion` · `Co-Authored-By` · `Generated with [Claude Code]` · backticked Claude tool names (`` `Grep` ``, `` `Glob` ``, `` `WebFetch` ``, `` `TodoWrite` ``) and tool parameters · `.claude/`, which covers `~/.claude/` · `harness`
 
-**Warn if found in `AGENTS.md`:** `subagent` · `.claude/` · `slash command` — legitimate when naming what does *not* apply, as in the header sentence. Review each.
+**Warn if found in `AGENTS.md`:** `subagent` · `slash command` · `Claude Code` — legitimate when naming what does *not* apply. Review each.
 
-**Error if found in `CLAUDE.md`:** provider-specific model names outside the marked tier region · "read the `SKILL.md`" as the skill-invocation instruction.
+**Error if found in either file:** a model id or a `model:` directive outside the marked tier region. **Warn:** a bare model name there — a warning because such names double as ordinary words. Both are checked on every line outside the region, the platform section and portability lines included. The validator carries the patterns, which cover the Claude family only; other providers' names are too close to common words to match safely, so the rule holds for them without a check.
 
-**Always allowed in both:** the words `CLAUDE.md`, `AGENTS.md`, `Claude Code`, `Codex`, `Cursor` — naming the other file or another platform is how the mirror rule is stated.
+**Error if found in `CLAUDE.md`:** "read the `SKILL.md` and follow it" as the skill-invocation instruction, checked in the platform section too.
+
+**Warn if found in `CLAUDE.md`:** `your runtime` · `sub-run` — mirror phrasing where Claude Code has a concrete name.
+
+**Always allowed in both:** the words `CLAUDE.md`, `AGENTS.md`, `Codex`, `Cursor`. A line that mentions the mirror, or names Claude Code alongside another runtime, is discussing portability and is scanned for model names only.
+
+**Where the scan looks:** everything except the marked regions and the one platform-specific section, apart from the two checks above that say they reach into it. Text after that section is scanned like the rest.
 
 ## Sync direction
 

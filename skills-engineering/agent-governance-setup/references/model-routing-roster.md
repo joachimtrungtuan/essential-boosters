@@ -77,7 +77,7 @@ The governance files state the routing rule in class terms, so the prose survive
 
 > Reconnaissance goes to the cheapest tier: it **locates, collects, extracts** and returns a distilled brief — paths, line ranges, facts. It never synthesises. Any other delegation needs the maintainer's yes and runs on the lowest tier and effort that fits. Root-cause analysis, design, integration, edits and decisions stay with the main agent.
 
-**[Claude Code]** may name the concrete tier at the call site, e.g. `model: haiku`, since the mechanism is Claude-specific anyway.
+**[Claude Code]** phrase it as "the cheapest tier" and let the table supply the name. A model name belongs in the delegation call itself, never in the governance prose — the validator rejects a `model:` directive or model id outside the marked region.
 
 **[Other runtimes]** phrase it as "the cheapest capable model your runtime offers", and let the table supply the name.
 
