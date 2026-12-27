@@ -20,3 +20,12 @@
 
 - The `permissions.ask` rules did not prompt in the session that installed them. Confirm in a fresh session, in normal permission mode.
 - A renamed scratch folder still triggers the index-coverage warning.
+
+**Deferred to real use (maintainer decision, 2026-12-27)** — not tested further now; watch for these in real projects and adjust from that feedback:
+
+- Does a named subagent spawn ask first? Not observable from the agent side; auto mode may answer the prompt.
+- Do the `permissions.ask` rules prompt on an edit to `.agent-workflow.json`, `.claude/hooks/**` or the settings files?
+- Does the commit gate refuse a commit live when the suite fails? Seen only on throwaway repos; here the validator always passes, so the gate stays silent.
+- The skill run end to end on another project (install offer, update re-scan, cleanup with a real cache list).
+- Chained commands (`edit && git commit`) pass the gate's check before the earlier parts run. Documented limit; revisit if it shows up in practice.
+- Automated security review had not reported on `1199f50` and `0dac227` when this was written.
