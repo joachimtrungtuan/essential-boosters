@@ -96,7 +96,7 @@ python3 scripts/install-enforcement.py <project-root> --update   # also replace 
 
 1. Run the read-only check. All current → say so in one line and move on.
 2. Anything missing or different → tell the maintainer what each piece does and what would be written, then **ask before installing**. "Differs" means either this skill was updated or the project edited its copy; show the diff before `--update` replaces it.
-3. After an install, fill `.agent-workflow.json` from the project's real commands and confirm the hooks fire. Steps, limits and the other-runtime path: `references/verification-commit-and-cleanup.md`.
+3. After an install, fill `.agent-workflow.json` from the project's real commands, run `--install` again so the files `full_suite` names get an ask-before-edit rule, and confirm the hooks fire. Steps, limits and the other-runtime path: `references/verification-commit-and-cleanup.md`.
 
 A maintainer who declines is not asked again in the same run; the next run reports the state again in one line.
 

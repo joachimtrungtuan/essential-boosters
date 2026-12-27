@@ -10,15 +10,16 @@ differ. Everything lands inside the project (`.claude/hooks/`,
 The settings file is merged, never replaced: a hook entry is added only when
 no existing entry already runs the same script, and nothing is removed. From
 the snippet's `permissions` block only the rules that guard the config and the
-hook scripts are merged; the expensive-command rules are per project and
-written by hand. An existing `.agent-workflow.json` is never touched. A target
+hook scripts are merged, plus one rule per project file that a `full_suite`
+command names; the expensive-command rules are per project and written by hand. An existing `.agent-workflow.json` is never touched. A target
 that is a symlink, or sits behind one, is refused before anything is written.
 
 Usage:
     python3 install-enforcement.py PROJECT_ROOT [--install | --update] [--json]
 
 Exit 0 when everything is current, 1 when something is missing or differs,
-2 on a bad root, a symlinked target, or a settings file that is not valid JSON.
+2 on a bad root, a symlinked target, or a settings or config file that is not
+valid JSON.
 Standard library only.
 """
 
@@ -26,6 +27,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import shlex
 import shutil
 import sys
 from pathlib import Path
@@ -48,6 +51,33 @@ def unsafe_targets(root: Path) -> list[str]:
     targets += [root / ".claude" / "hooks" / name for name in HOOK_SCRIPTS]
     return [path.relative_to(root).as_posix() for path in targets
             if path.is_symlink() or path.parent.resolve() != path.parent]
+
+
+def suite_rules(root: Path, suite: object) -> list[str]:
+    """One ask rule per project file that a full-suite command names.
+
+    The commit gate trusts these files' verdict, so an edit to one must be
+    confirmed. Paths are read from the project root, where the gate runs.
+    """
+    rules: list[str] = []
+    for step in suite if isinstance(suite, list) else []:
+        if not isinstance(step, str):
+            continue
+        try:
+            lexer = shlex.shlex(step, posix=True, punctuation_chars=True)
+            lexer.whitespace_split = True
+            lexer.commenters = ""
+            tokens = list(lexer)
+        except ValueError:
+            continue
+        for token in tokens:
+            path = Path(os.path.normpath(root / token))
+            if not path.is_relative_to(root) or not path.is_file():
+                continue
+            rule = f"Edit(/{path.relative_to(root).as_posix()})"
+            if rule not in rules and rule not in GUARD_RULES:
+                rules.append(rule)
+    return rules
 
 
 def script_of(handler: dict) -> str:
@@ -87,6 +117,18 @@ def main() -> int:
         return 2
     hooks_dir = root / ".claude" / "hooks"
     settings_path = root / ".claude" / "settings.json"
+    config = root / CONFIG_NAME
+    guard_rules = list(GUARD_RULES)
+    if config.exists():
+        try:
+            data = json.loads(config.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = None
+        if not isinstance(data, dict):
+            print(f"{config}: not a JSON object; fix it by hand, nothing was "
+                  f"written", file=sys.stderr)
+            return 2
+        guard_rules += suite_rules(root, data.get("full_suite"))
     status: dict[str, str] = {}
     changed: list[str] = []
 
@@ -126,8 +168,8 @@ def main() -> int:
         status[f"settings hook: {name}"] = "missing" if group in absent else "current"
     perms = settings.get("permissions")
     asks = perms.get("ask") if isinstance(perms, dict) else None
-    rules_absent = [r for r in GUARD_RULES if not isinstance(asks, list) or r not in asks]
-    for rule in GUARD_RULES:
+    rules_absent = [r for r in guard_rules if not isinstance(asks, list) or r not in asks]
+    for rule in guard_rules:
         status[f"permission ask: {rule}"] = "missing" if rule in rules_absent else "current"
 
     if (absent or rules_absent) and write:
@@ -153,7 +195,6 @@ def main() -> int:
             status[f"permission ask: {rule}"] = "current"
             changed.append(f"permission ask: {rule}")
 
-    config = root / CONFIG_NAME
     if config.exists():
         status[CONFIG_NAME] = "current"
     elif write:

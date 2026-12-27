@@ -38,7 +38,8 @@
       "Edit(/.agent-workflow.json)",
       "Edit(/.claude/hooks/**)",
       "Edit(/.claude/settings.json)",
-      "Edit(/.claude/settings.local.json)"
+      "Edit(/.claude/settings.local.json)",
+      "Edit(/skills-engineering/agent-governance-setup/scripts/verify-governance.py)"
     ]
   }
 }
