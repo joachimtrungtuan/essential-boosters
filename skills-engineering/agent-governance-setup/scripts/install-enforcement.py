@@ -42,6 +42,7 @@ CONFIG_NAME = ".agent-workflow.json"
 # must be confirmed by the maintainer.
 GUARD_RULES = ("Edit(/.agent-workflow.json)", "Edit(/.claude/hooks/**)",
                "Edit(/.claude/settings.json)", "Edit(/.claude/settings.local.json)")
+GLOB_CHARS = set("\\*?[]{}()!")
 
 
 def unsafe_targets(root: Path) -> list[str]:
@@ -53,15 +54,18 @@ def unsafe_targets(root: Path) -> list[str]:
             if path.is_symlink() or path.parent.resolve() != path.parent]
 
 
-def suite_rules(root: Path, suite: object) -> list[str]:
-    """One ask rule per project file that a full-suite command names.
+def suite_rules(root: Path, suite: object) -> tuple[list[str], list[str]]:
+    """Ask rules for the project files that full-suite commands name.
 
     The commit gate trusts these files' verdict, so an edit to one must be
-    confirmed. Paths are read from the project root, where the gate runs.
+    confirmed. Paths are read from the project root, where the gate runs. A
+    symlinked file gets a rule for the link and one for its target. Also
+    returns the commands left without full cover, so none is skipped silently.
     """
     rules: list[str] = []
+    unguarded: list[str] = []
     for step in suite if isinstance(suite, list) else []:
-        if not isinstance(step, str):
+        if not isinstance(step, str) or not step.strip():
             continue
         try:
             lexer = shlex.shlex(step, posix=True, punctuation_chars=True)
@@ -69,15 +73,23 @@ def suite_rules(root: Path, suite: object) -> list[str]:
             lexer.commenters = ""
             tokens = list(lexer)
         except ValueError:
-            continue
-        for token in tokens:
-            path = Path(os.path.normpath(root / token))
-            if not path.is_relative_to(root) or not path.is_file():
+            tokens = []
+        named = [path for path in (Path(os.path.normpath(root / t)) for t in tokens)
+                 if path.is_relative_to(root) and path.is_file()]
+        covered = bool(named)
+        for path in dict.fromkeys(p for n in named for p in (n, n.resolve())):
+            rel = path.relative_to(root).as_posix() if path.is_relative_to(root) else ""
+            # Rule paths are glob patterns: a special character would make the
+            # rule match something other than this file.
+            if not rel or any(ch in GLOB_CHARS for ch in rel):
+                covered = False
                 continue
-            rule = f"Edit(/{path.relative_to(root).as_posix()})"
+            rule = f"Edit(/{rel})"
             if rule not in rules and rule not in GUARD_RULES:
                 rules.append(rule)
-    return rules
+        if not covered:
+            unguarded.append(step)
+    return rules, unguarded
 
 
 def script_of(handler: dict) -> str:
@@ -119,6 +131,7 @@ def main() -> int:
     settings_path = root / ".claude" / "settings.json"
     config = root / CONFIG_NAME
     guard_rules = list(GUARD_RULES)
+    unguarded: list[str] = []
     if config.exists():
         try:
             data = json.loads(config.read_text(encoding="utf-8"))
@@ -128,7 +141,8 @@ def main() -> int:
             print(f"{config}: not a JSON object; fix it by hand, nothing was "
                   f"written", file=sys.stderr)
             return 2
-        guard_rules += suite_rules(root, data.get("full_suite"))
+        suite_files, unguarded = suite_rules(root, data.get("full_suite"))
+        guard_rules += suite_files
     status: dict[str, str] = {}
     changed: list[str] = []
 
@@ -207,12 +221,14 @@ def main() -> int:
     pending = {k: v for k, v in status.items() if v in ("missing", "differs")}
     if args.json:
         print(json.dumps({"status": status, "changed": changed,
-                          "ok": not pending}, indent=2))
+                          "unguarded": unguarded, "ok": not pending}, indent=2))
     else:
         for key, state in status.items():
             print(f"{state:<8} {key}")
         for item in changed:
             print(f"wrote    {item}")
+        for step in unguarded:
+            print(f"note     no ask rule covers every file behind: {step}")
         if pending:
             print(f"\n{len(pending)} piece(s) missing or different. "
                   f"Ask the maintainer, then run with --install or --update.")

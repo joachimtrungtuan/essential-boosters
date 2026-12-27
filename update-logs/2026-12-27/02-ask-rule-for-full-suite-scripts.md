@@ -3,6 +3,7 @@
 **What changed**
 
 - `install-enforcement.py`: reads `full_suite` from `.agent-workflow.json` and adds one `permissions.ask` rule per project file a command names. The read-only check reports an absent rule as `missing`.
+- After security review: a command with no coverable file is printed as a `note` (`unguarded` in JSON) instead of skipped silently; a symlinked script gets a rule for the link and its target; a path with glob characters gets a note, not a rule that matches something else. A note does not fail the check, or `npm test` projects could never pass.
 - A config that is not a JSON object now stops the installer (exit 2) before anything is written.
 - `SKILL.md` and the verification reference: run `--install` again after filling the config; limits documented.
 - This repo's `.claude/settings.json`: ask rule for `verify-governance.py`, written by the installer.

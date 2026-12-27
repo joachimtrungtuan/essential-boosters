@@ -121,7 +121,7 @@ After an install, by hand:
 
 ### Limits to tell the maintainer
 
-- The ask rule covers only files named by path in `full_suite`. `npm test` or `pytest` names none, and files that a named script loads are not covered. A shell command that runs a program to rewrite the file can also get past the rule.
+- The ask rule covers only files named by path in `full_suite`. `npm test` or `pytest` names none, nor does a path reached through `cd`, `sh -c` or a variable; the installer prints a `note` for each such command (it does not fail the check), so add a rule by hand where one script decides the verdict. Files that a named script loads are not covered, and get no note. A shell command that runs a program to rewrite the file can also get past the rule.
 - The manifest hook sees files created through the agent's file-writing tool. A file created by a shell command is not recorded, so the cleanup script leaves it alone and reports it if it sits in the scratch folder. That errs toward keeping, on purpose.
 - A manifest entry outside the scratch folder is never deleted: it is probably real work. It is reported until git tracks it.
 - The cleanup script refuses a cache path that is a dependency folder, lies in or around the repository's own git folder, holds files git tracks, is a symlink, or leaves the project.
